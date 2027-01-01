@@ -1,0 +1,37 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      MCP_TRANSPORT: stdio
+      REDIS_URL: redis://cache:6379/0
+      DATABASE_URL: "postgresql://gateway:gateway@database:5432/gateway"
+    depends_on:
+      cache:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+  cache:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway
+      POSTGRES_DB: gateway
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./evaluation.sql:/docker-entrypoint-initdb.d/evaluation.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+volumes:
+  pgdata:
